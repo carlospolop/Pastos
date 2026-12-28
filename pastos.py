@@ -1,7 +1,9 @@
 import argparse
 import json
+import os
 import requests
 import urllib3
+from urllib.parse import quote_plus
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
 from time import sleep
@@ -19,9 +21,15 @@ from typing import (
 
 # 100 requests per minute and api key, but each request takes some time so lets give some extra 100
 RATE_LIMIT_SLEEP = 60/200
+DEFAULT_GOOGLE_CSE_BASE_URL = "https://www.googleapis.com/customsearch/v1"
 
 
-def google_search(search_term: str, gcse_id: str, api_key: str, debug:bool, **kwargs) -> Tuple[Optional[Dict[str, Any]], str]:
+def resolve_cse_base_url(base_url: Optional[str] = None) -> str:
+    candidate = (base_url or os.environ.get("GOOGLE_CSE_BASE_URL") or DEFAULT_GOOGLE_CSE_BASE_URL).strip().rstrip("/")
+    return candidate if candidate.startswith("https://") else DEFAULT_GOOGLE_CSE_BASE_URL
+
+
+def google_search(search_term: str, gcse_id: str, api_key: str, debug:bool, base_url: Optional[str] = None, **kwargs) -> Tuple[Optional[Dict[str, Any]], str]:
         """
         Perform a search inside a google custom search engine ID
         """
@@ -33,7 +41,8 @@ def google_search(search_term: str, gcse_id: str, api_key: str, debug:bool, **kw
             for key, value in kwargs.items():
                 other_args += f"&{key}={value}"
 
-        url = f"https://www.googleapis.com/customsearch/v1?key={api_key}&cx={gcse_id}&q={search_term}{other_args}"
+        endpoint = resolve_cse_base_url(base_url)
+        url = f"{endpoint}?key={api_key}&cx={gcse_id}&q={quote_plus(search_term)}{other_args}"
 
         if debug:
             print(f"[d] Debug: {url}")
